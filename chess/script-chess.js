@@ -285,7 +285,7 @@ let state, history, sanList, seen, sel, legal, busy, over, orient, lastMove, hin
 // Fill `el` with a piece drawn in the chosen style
 function drawPiece(el, p) {
   const T = p.toUpperCase(), white = isW(p), style = settings.pieces
-  el.classList.add('piece', white ? 'w' : 'b', 'style-' + style)
+  el.classList.add('piece', white ? 'w' : 'b', 'style-' + style, 't-' + T.toLowerCase())
   el.textContent = style === 'letters' ? T
     : style === 'hollow' && white ? HOLLOW[T] : GLYPH[T]
 }

@@ -105,3 +105,9 @@ body.play .teach-only{display:none}
   filter:drop-shadow(1px 1px 0 #7d7d7d) drop-shadow(2px 2px 0 #686868) drop-shadow(3px 5px 3px rgba(0,0,0,.45))}
 .piece.style-3d.b{background-image:linear-gradient(160deg,#7a7a7a 0%,#444 35%,#1a1a1a 70%,#000 100%);
   filter:drop-shadow(-.5px -.5px 0 rgba(255,255,255,.55)) drop-shadow(1px 1px 0 #000) drop-shadow(2px 2px 0 #111) drop-shadow(3px 5px 3px rgba(0,0,0,.5))}
+
+/* Make pieces easier to tell apart (pawn vs rook, esp. Safari) */
+.piece.t-p:not(.style-letters){font-size:.68em}
+.piece.t-r:not(.style-letters){font-size:1.08em}
+.piece.t-q:not(.style-letters),.piece.t-k:not(.style-letters){font-size:1.1em}
+.piece.style-letters.t-p{font-size:.4em}
