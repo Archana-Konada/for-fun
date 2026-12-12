@@ -315,29 +315,48 @@ function applyControls() {
 }
 function applyTheme() { document.querySelector('.board-area').dataset.theme = settings.theme }
 function syncVisibility() {
-  document.body.classList.toggle('play', $('mode').value === 'play')
-  const comp = $('opponent').value === 'computer'
+  document.body.classList.toggle('play', $('mode').value === 'play' || !!role())
+  $('mode').disabled = $('opponent').disabled = !!role()
+  const comp = $('opponent').value === 'computer' && !role()
   $('color-wrap').classList.toggle('hidden', !comp)
   $('level-wrap').classList.toggle('hidden', !comp)
 }
 
-const isTeach = () => settings.mode === 'teach'
-const vsComputer = () => settings.opponent === 'computer'
-const isHumanTurn = () => !vsComputer() || state.turn === humanColor
+const role = () => Online.role()
+const seatOf = side => (side === 'w' ? 0 : 1)
+const nameOf = side => (role() && Online.nameOf(seatOf(side))) || (side === 'w' ? 'White' : 'Black')
+const isTeach = () => settings.mode === 'teach' && !role()
+const vsComputer = () => settings.opponent === 'computer' && !role()
+const isHumanTurn = () => (role() ? state.turn === humanColor : !vsComputer() || state.turn === humanColor)
+const waitingForGuest = () => role() === 'host' && Online.roster().length < 2
+function snapshot() {
+  return {state, sanList, lastMove: lastMove ? {from: lastMove.from, to: lastMove.to} : null, over: over || false}
+}
+function sync() { if (role() === 'host') Online.broadcast({s: snapshot()}) }
+function validSnap(x) {
+  const st = x && x.state
+  return st && Array.isArray(st.board) && st.board.length === 64 && st.board.every(p => p === null || (typeof p === 'string' && 'KQRBNPkqrbnp'.includes(p) && p.length === 1)) &&
+    st.board.includes('K') && st.board.includes('k') && (st.turn === 'w' || st.turn === 'b') && st.castle && typeof st.castle === 'object' &&
+    Number.isInteger(st.ep) && Number.isInteger(st.half) && Number.isInteger(st.full) &&
+    Array.isArray(x.sanList) && x.sanList.every(e => e && typeof e.san === 'string' && typeof e.plain === 'string') &&
+    (x.lastMove === null || (Number.isInteger(x.lastMove.from) && Number.isInteger(x.lastMove.to))) && (x.over === false || typeof x.over === 'string')
+}
 
 function newGame() {
+  if (role() === 'guest') return
   readControls()
   aiToken++
   state = newState()
   history = []; sanList = []; seen = {}; seen[posKey(state)] = 1
   sel = -1; legal = []; busy = false; over = false; lastMove = null; hintMove = null
-  humanColor = vsComputer() ? settings.color : 'w'
+  humanColor = role() ? 'w' : vsComputer() ? settings.color : 'w'
   orient = humanColor === 'b' ? 'b' : 'w'
   $('promo').classList.add('hidden')
   $('coach-main').innerHTML = 'Select a piece to see how it moves. Red rings mark your pieces in danger; green rings mark enemy pieces you can win.'
   $('coach-reply').textContent = ''
   render()
-  if (!isHumanTurn()) scheduleAI()
+  sync()
+  if (!role() && !isHumanTurn()) scheduleAI()
 }
 
 function render() {
@@ -373,8 +392,9 @@ function render() {
   renderMoves()
   renderBars()
   renderStatus()
-  $('undo').disabled = history.length === 0 || (busy && vsComputer())
-  $('hint').disabled = over || busy || !isHumanTurn()
+  $('undo').disabled = !!role() || history.length === 0 || (busy && vsComputer())
+  $('hint').disabled = !!role() || over || busy || !isHumanTurn()
+  $('new-game').disabled = role() === 'guest'
 }
 function renderLabels() {
   const ranks = $('ranks'), files = $('files')
@@ -436,7 +456,7 @@ function renderBars() {
   const w = capturedBy('w'), bl = capturedBy('b')
   const diff = w.pts - bl.pts
   const label = (side, cap, d) => {
-    const who = vsComputer() ? (side === humanColor ? 'You' : 'Computer') : (side === 'w' ? 'White' : 'Black')
+    const who = role() ? nameOf(side) : vsComputer() ? (side === humanColor ? 'You' : 'Computer') : (side === 'w' ? 'White' : 'Black')
     return `<span>${who} (${side === 'w' ? 'White' : 'Black'})</span><span class="cap">${cap.str}${d > 0 ? ' +' + d : ''}</span>`
   }
   const bottom = orient, top = other(orient)
@@ -445,10 +465,11 @@ function renderBars() {
 }
 
 function renderStatus() {
-  const side = state.turn === 'w' ? 'White' : 'Black'
+  const side = role() ? nameOf(state.turn) : state.turn === 'w' ? 'White' : 'Black'
   let text
   const chk = inCheck(state, state.turn)
-  if (over) text = over
+  if (over) text = role() ? over.replace(/(White|Black) wins/, (m, c) => nameOf(c === 'White' ? 'w' : 'b') + ' wins') : over
+  else if (waitingForGuest()) text = 'Waiting for a player to join…'
   else if (busy) text = `${side} (computer) is thinking…`
   else text = `${side} to move${chk ? ' — CHECK!' : ''}`
   $('status').textContent = text
@@ -510,6 +531,11 @@ function askPromotion(cands) {
 }
 
 function humanMove(m) {
+  if (role() === 'guest') {
+    Online.send({a: 'move', from: m.from, to: m.to, promo: m.promo || null})
+    sel = -1; legal = []; render()
+    return
+  }
   const before = state
   const wasBefore = legalMoves(before)
   play(m)
@@ -526,6 +552,7 @@ function play(m) {
   const k = posKey(state)
   seen[k] = (seen[k] || 0) + 1
   checkEnd()
+  sync()
 }
 
 function checkEnd() {
@@ -540,7 +567,7 @@ function checkEnd() {
 
 function afterMove() {
   render()
-  if (!over && !isHumanTurn()) scheduleAI()
+  if (!role() && !over && !isHumanTurn()) scheduleAI()
 }
 
 function scheduleAI() {
@@ -610,7 +637,7 @@ function showHint() {
 
 /* ---------- Controls ---------- */
 function undo() {
-  if (!history.length) return
+  if (role() || !history.length) return
   aiToken++; busy = false; over = false
   $('promo').classList.add('hidden')
   const pop = () => { const h = history.pop(); const k = posKey(state); seen[k]--; state = h.state; sanList.pop() }
@@ -636,4 +663,30 @@ $('notation').addEventListener('change', () => { settings.notation = $('notation
 $('threats').addEventListener('change', () => { settings.threats = $('threats').checked; saveSettings(); render() })
 
 applyControls()
+Online.init({
+  game: 'chess', maxGuests: 1, mount: $('online-mount'),
+  onHosting: () => { syncVisibility(); newGame() },
+  onJoin: () => newGame(),
+  onLeave: () => newGame(),
+  onRoster: () => render(),
+  onConnected: () => {
+    syncVisibility()
+    state = newState(); history = []; sanList = []; seen = {}; sel = -1; legal = []; busy = false; over = false; lastMove = null; hintMove = null
+    humanColor = 'b'; orient = 'b'
+    render()
+  },
+  onReset: () => { syncVisibility(); newGame() },
+  onData: (a, b) => {
+    if (role() === 'host') { // a = seat, b = guest message
+      if (a !== 1 || !b || b.a !== 'move' || over || state.turn !== 'b') return
+      const m = legalMoves(state).find(x => x.from === b.from && x.to === b.to && (x.promo || null) === (b.promo || null))
+      if (m) { play(m); render() }
+    } else if (a && a.s && validSnap(a.s)) { // guest: a = snapshot message
+      state = a.s.state; sanList = a.s.sanList; lastMove = a.s.lastMove; over = a.s.over
+      sel = -1; legal = []; hintMove = null
+      $('promo').classList.add('hidden')
+      render()
+    }
+  },
+})
 newGame()

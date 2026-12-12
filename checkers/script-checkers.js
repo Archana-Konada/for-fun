@@ -114,15 +114,27 @@ function pickMove(s, level) {
 const $ = id => document.getElementById(id)
 let state, history, sel, last, over, flipped, thinking
 
+const role = () => Online.role()
+const nameOf = c => (role() && Online.nameOf(c === 'r' ? 0 : 1)) || NAME[c]
 function humanColors() {
+  if (role()) return [role() === 'host' ? 'r' : 'w']
   return $('opponent').value === 'friend' ? ['r', 'w'] : [$('color').value]
 }
+const waitingForGuest = () => role() === 'host' && Online.roster().length < 2
+function validSnap(s) {
+  const st = s.state
+  return st && Array.isArray(st.board) && st.board.length === 64 && st.board.every(p => p === null || 'rwRW'.includes(p) && p.length === 1) &&
+    (st.turn === 'r' || st.turn === 'w') && Array.isArray(s.last) && [null, 'r', 'w', 'draw'].includes(s.over)
+}
+function sync() { if (role() === 'host') Online.broadcast({s: {state, last, over: over || null}}) }
 const isHumanTurn = () => !over && !thinking && humanColors().includes(state.turn)
 
 function newGame() {
+  if (role() === 'guest') return
   state = newState(); history = []; sel = null; last = []; over = null; thinking = false
-  flipped = $('opponent').value === 'computer' && $('color').value === 'w'
+  flipped = !role() && $('opponent').value === 'computer' && $('color').value === 'w'
   render()
+  sync()
   maybeComputer()
 }
 
@@ -158,18 +170,22 @@ function render() {
   }
   const cnt = {r: 0, w: 0}
   state.board.forEach(p => p && cnt[colorOf(p)]++)
-  $('count').innerHTML = ['r', 'w'].map(c => `<div><span class="dot ${c}"></span>${NAME[c]}: ${cnt[c]}</div>`).join('')
+  $('count').innerHTML = ['r', 'w'].map(c => `<div><span class="dot ${c}"></span>${nameOf(c)}: ${cnt[c]}</div>`).join('')
   let msg
-  if (over) msg = over === 'draw' ? 'Draw — 40 moves without progress.' : `${NAME[over]} wins!`
+  if (over) msg = over === 'draw' ? 'Draw — 40 moves without progress.' : `${nameOf(over)} wins!`
+  else if (waitingForGuest()) msg = 'Waiting for a player to join…'
   else if (thinking) msg = `${NAME[state.turn]} (computer) is thinking…`
   else {
     const hint = moves.length && moves[0].caps.length ? ' — you must capture' : ''
-    msg = `${NAME[state.turn]} to move${hint}`
+    msg = `${nameOf(state.turn)} to move${hint}`
   }
   $('status').textContent = msg
-  $('undo').disabled = !history.length || thinking
-  $('color-wrap').style.display = $('opponent').value === 'friend' ? 'none' : ''
-  $('level-wrap').style.display = $('opponent').value === 'friend' ? 'none' : ''
+  $('undo').disabled = !history.length || thinking || !!role()
+  $('new-game').disabled = role() === 'guest'
+  const hideOpts = role() || $('opponent').value === 'friend' ? 'none' : ''
+  $('color-wrap').style.display = hideOpts
+  $('level-wrap').style.display = hideOpts
+  $('opponent').disabled = !!role()
 }
 
 function commit(m) {
@@ -180,11 +196,12 @@ function commit(m) {
   if (!genMoves(state).length) over = opp(state.turn)
   else if (state.quiet >= 80) over = 'draw'
   render()
+  sync()
   maybeComputer()
 }
 
 function maybeComputer() {
-  if (over || humanColors().includes(state.turn)) return
+  if (role() || over || humanColors().includes(state.turn)) return
   thinking = true
   render()
   setTimeout(() => {
@@ -204,7 +221,8 @@ $('board').addEventListener('click', e => {
     if (cands.some(m => m.path[n] === i)) {
       const path = [...sel, i]
       const done = cands.find(m => m.path.length === path.length && path.every((x, k) => m.path[k] === x))
-      if (done) commit(done)
+      if (done && role() === 'guest') { Online.send({a: 'move', path: done.path}); sel = null; render() }
+      else if (done) commit(done)
       else { sel = path; render() }
       return
     }
@@ -215,7 +233,7 @@ $('board').addEventListener('click', e => {
 })
 
 $('undo').addEventListener('click', () => {
-  if (!history.length || thinking) return
+  if (!history.length || thinking || role()) return
   do {
     const h = history.pop()
     state = h.state; last = h.last
@@ -227,4 +245,26 @@ $('flip').addEventListener('click', () => { flipped = !flipped; render() })
 $('new-game').addEventListener('click', newGame)
 $('opponent').addEventListener('change', newGame)
 $('color').addEventListener('change', newGame)
+
+Online.init({
+  game: 'checkers', maxGuests: 1, mount: $('online-mount'),
+  onHosting: () => newGame(),
+  onJoin: () => newGame(),
+  onLeave: () => { newGame() },
+  onRoster: () => render(),
+  onConnected: () => { flipped = true; state = newState(); last = []; over = null; sel = null; history = []; render() },
+  onReset: () => newGame(),
+  onData: (a, b) => {
+    if (role() === 'host') { // a = seat, b = message from guest
+      const d = b
+      if (a !== 1 || !d || d.a !== 'move' || !Array.isArray(d.path) || over || state.turn !== 'w') return
+      const m = genMoves(state).find(x => x.path.length === d.path.length && x.path.every((v, i) => v === d.path[i]))
+      if (m) commit(m)
+    } else if (a && a.s && validSnap(a.s)) { // guest: a = snapshot message
+      state = {board: a.s.state.board, turn: a.s.state.turn, quiet: +a.s.state.quiet || 0}
+      last = a.s.last.filter(Number.isInteger); over = a.s.over; sel = null
+      render()
+    }
+  },
+})
 newGame()

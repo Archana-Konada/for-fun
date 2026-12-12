@@ -30,6 +30,18 @@ let current = 0
 let starter = 0 // which player should start the next game
 let running = true
 
+const role = () => Online.role()
+function handleCellClick(e){
+  const idx = Number(e.currentTarget.dataset.index)
+  if(role() === 'guest'){
+    if(running && current === 1 && board[idx] === null) Online.send({a: 'move', i: idx})
+    return
+  }
+  if(role() === 'host' && !e.remote && current !== 0) return
+  playCell(e)
+  sync()
+}
+
 function updateStatus(){
   if(!running) return
   const p = players[current]
@@ -47,7 +59,7 @@ function checkWin(){
   return null
 }
 
-function handleCellClick(e){
+function playCell(e){
   const el = e.currentTarget
   const idx = Number(el.dataset.index)
   if(!running || board[idx] !== null) return
@@ -119,6 +131,7 @@ function restart(){
   document.querySelectorAll('.confetti-piece').forEach(p=>p.remove())
   updateStatus()
   render()
+  sync()
 }
 
 function applySettings(){
@@ -171,6 +184,7 @@ p1IconInput.addEventListener('change', ()=>{
   players[0].icon = val
   updateIconOptionStates()
   render()
+  sync()
 })
 
 p2IconInput.addEventListener('change', ()=>{
@@ -183,6 +197,7 @@ p2IconInput.addEventListener('change', ()=>{
   players[1].icon = val
   updateIconOptionStates()
   render()
+  sync()
 })
 // no color inputs anymore; colors are internal defaults
 
@@ -283,6 +298,7 @@ function incrementDraw(){
 }
 
 function refreshScoresUI(){
+  if(role() === 'guest') return
   const data = loadScores()
   const p1n = players[0].name
   const p2n = players[1].name
@@ -315,6 +331,81 @@ cells.forEach(cell=>{
 
 restartBtn.addEventListener('click', restart)
 applyBtn.addEventListener('click', applySettings)
+
+/* ---------- Online play: host is player 1, guest is player 2; names are locked for the session ---------- */
+function sync(){
+  if(role() !== 'host') return
+  Online.broadcast({s: {board, current, running, starter, names: [players[0].name, players[1].name],
+    icons: [players[0].icon, players[1].icon], scores: [p1ScoreEl.textContent, p2ScoreEl.textContent, drawScoreEl.textContent],
+    result: checkWin()}})
+}
+function lockNames(){
+  const on = !!role()
+  if(on){
+    p1NameInput.value = Online.nameOf(0) || 'Player 1'
+    p2NameInput.value = Online.nameOf(1) || 'Waiting…'
+    players[0].name = p1NameInput.value; players[1].name = p2NameInput.value
+    p1Label.textContent = players[0].name; p2Label.textContent = players[1].name
+  }
+  const guest = role() === 'guest'
+  p1NameInput.disabled = p2NameInput.disabled = on
+  p1IconInput.disabled = p2IconInput.disabled = guest
+  applyBtn.disabled = restartBtn.disabled = resetScoresBtn.disabled = guest
+  if(role() !== 'guest') refreshScoresUI()
+}
+const cleanTxt = (v, n) => typeof v === 'string' ? v.slice(0, n) : ''
+function validSnap(x){
+  const ok01 = v => v === 0 || v === 1
+  return x && Array.isArray(x.board) && x.board.length === 9 && x.board.every(v => v === null || ok01(v)) && ok01(x.current) && ok01(x.starter) &&
+    typeof x.running === 'boolean' && Array.isArray(x.names) && x.names.length === 2 && Array.isArray(x.icons) && x.icons.length === 2 &&
+    Array.isArray(x.scores) && x.scores.length === 3 &&
+    (x.result === null || (x.result && (x.result.draw === true || (ok01(x.result.winnerIndex) && Array.isArray(x.result.combo) && x.result.combo.length === 3 && x.result.combo.every(i => Number.isInteger(i) && i >= 0 && i < 9)))))
+}
+function applySnap(x){
+  const wasRunning = running
+  board = x.board.slice(); current = x.current; running = x.running; starter = x.starter
+  for(let i = 0; i < 2; i++){
+    players[i].name = cleanTxt(x.names[i], 16) || 'Player ' + (i + 1)
+    players[i].icon = cleanTxt(x.icons[i], 8) || (i ? 'O' : 'X')
+  }
+  p1Label.textContent = p1NameInput.value = players[0].name
+  p2Label.textContent = p2NameInput.value = players[1].name
+  p1IconInput.value = players[0].icon; p2IconInput.value = players[1].icon
+  p1ScoreEl.textContent = cleanTxt(String(x.scores[0]), 6); p2ScoreEl.textContent = cleanTxt(String(x.scores[1]), 6); drawScoreEl.textContent = cleanTxt(String(x.scores[2]), 6)
+  cells.forEach(c => { c.classList.remove('win', 'celebrate', 'disabled') })
+  document.querySelectorAll('.confetti-piece').forEach(p => p.remove())
+  render()
+  const r = x.result
+  if(r && r.winnerIndex !== undefined){
+    const w = players[r.winnerIndex]
+    statusEl.textContent = `Winner: ${w.name} (${w.icon})`
+    r.combo.forEach(i => cells[i].classList.add('win', 'celebrate'))
+    cells.forEach(c => c.classList.add('disabled'))
+    if(wasRunning) spawnConfetti(w.color)
+  } else if(r && r.draw) { statusEl.textContent = 'Draw'; cells.forEach(c => c.classList.add('disabled')) }
+  else updateStatus()
+}
+Online.init({
+  game: 'tictactoe', maxGuests: 1, mount: document.getElementById('online-mount'),
+  onHosting: () => { lockNames(); restart() },
+  onJoin: () => { lockNames(); restart() },
+  onLeave: () => { lockNames(); restart() },
+  onRoster: () => { if(role() === 'host') lockNames() },
+  onConnected: () => { lockNames(); board.fill(null); current = 0; running = true; render(); statusEl.textContent = 'Waiting for the host…' },
+  onReset: () => {
+    lockNames()
+    p1NameInput.value = 'Player 1'; p2NameInput.value = 'Player 2'
+    players[0].name = 'Player 1'; players[1].name = 'Player 2'
+    p1Label.textContent = 'Player 1'; p2Label.textContent = 'Player 2'
+    refreshScoresUI(); restart()
+  },
+  onData: (a, b) => {
+    if(role() === 'host'){
+      if(a !== 1 || !b || b.a !== 'move' || !Number.isInteger(b.i) || b.i < 0 || b.i > 8) return
+      if(running && current === 1 && board[b.i] === null) handleCellClick({currentTarget: cells[b.i], remote: true})
+    } else if(a && a.s && validSnap(a.s)) applySnap(a.s)
+  },
+})
 
 updateStatus()
 render()

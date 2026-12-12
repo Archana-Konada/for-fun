@@ -11,3 +11,6 @@ Browser chess with no dependencies. Open `index.html`.
 - [styles-chess.css](styles-chess.css), [index.html](index.html).
 
 Engine move generation is verified against standard perft counts.
+
+## Online play
+Host a room from the "Play online" panel and share the link/code, or join with a code. See [shared/README.md](../shared/README.md).

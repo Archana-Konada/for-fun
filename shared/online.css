@@ -1,0 +1,18 @@
+.online-panel{background:#0b1220;border-radius:12px;padding:10px 12px;margin-bottom:14px;color:#e6eef8;font-size:14px}
+.online-panel summary{cursor:pointer;font-weight:600}
+.online-panel .ol-body{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.online-panel label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#9aa4b2}
+.online-panel input{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid #243049;background:#111b30;color:#e6eef8}
+.online-panel button{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid #243049;background:#111b30;color:#e6eef8;cursor:pointer}
+.online-panel button:hover{background:#18253f}
+.online-panel button.ol-primary{background:#2b7cff;border-color:#2b7cff;color:#fff}
+.online-panel .ol-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.online-panel .ol-row input{flex:1 1 140px;min-width:0}
+.online-panel .ol-code{text-transform:uppercase;letter-spacing:2px}
+.online-panel .ol-msg{color:#9aa4b2;font-size:13px;line-height:1.5}
+.online-panel .ol-msg.err{color:#ff6b6b}
+.online-panel .ol-msg b{color:#e6eef8}
+.online-panel .ol-req{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#111b30;padding:8px;border-radius:8px}
+.online-panel .ol-req span{flex:1 1 140px}
+.online-panel ul{margin:0;padding-left:18px;color:#9aa4b2}
+.online-panel .ol-hide{display:none !important}
