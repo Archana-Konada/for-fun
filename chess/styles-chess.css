@@ -111,3 +111,7 @@ body.play .teach-only{display:none}
 .piece.t-r:not(.style-letters){font-size:1.08em}
 .piece.t-q:not(.style-letters),.piece.t-k:not(.style-letters){font-size:1.1em}
 .piece.style-letters.t-p{font-size:.4em}
+
+/* Image piece sets (SVG) */
+.piece.img{width:92%;height:92%;background-size:contain;background-repeat:no-repeat;background-position:center;font-size:0;text-shadow:none;filter:none}
+.piece.img.t-p{width:80%;height:80%}

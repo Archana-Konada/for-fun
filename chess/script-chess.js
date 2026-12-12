@@ -269,6 +269,7 @@ function bestMove(s, level) {
 const $ = id => document.getElementById(id)
 const GLYPH = {K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟︎'}
 const HOLLOW = {K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙'}
+const IMG_SETS = ['fantasy', 'celtic', 'spatial', 'chessnut', 'rhosgfx']
 const START_COUNT = {p: 8, n: 2, b: 2, r: 2, q: 1}
 const LESSON = {
   p: 'Pawns move forward one square (two from their starting square) and capture diagonally. At the far end they promote.',
@@ -279,13 +280,19 @@ const LESSON = {
   k: 'The king moves one square in any direction but can never step into check. Keep it safe — castle early.'
 }
 
-let settings = Object.assign({mode: 'play', opponent: 'computer', color: 'w', level: '1', threats: true, notation: false, theme: 'classic', pieces: 'solid'}, loadSettings())
+let settings = Object.assign({mode: 'play', opponent: 'computer', color: 'w', level: '1', threats: true, notation: false, theme: 'classic', pieces: 'fantasy'}, loadSettings())
 let state, history, sanList, seen, sel, legal, busy, over, orient, lastMove, hintMove, aiToken = 0, humanColor
 
 // Fill `el` with a piece drawn in the chosen style
 function drawPiece(el, p) {
   const T = p.toUpperCase(), white = isW(p), style = settings.pieces
   el.classList.add('piece', white ? 'w' : 'b', 'style-' + style, 't-' + T.toLowerCase())
+  if (IMG_SETS.includes(style)) {
+    el.classList.add('img')
+    el.textContent = ''
+    el.style.backgroundImage = `url(pieces/${style}/${white ? 'w' : 'b'}${T}.svg)`
+    return
+  }
   el.textContent = style === 'letters' ? T
     : style === 'hollow' && white ? HOLLOW[T] : GLYPH[T]
 }
