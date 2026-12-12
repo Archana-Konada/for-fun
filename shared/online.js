@@ -5,6 +5,11 @@
 const Online = (() => {
   const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
   const PEER_SRC = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'
+  // STUN finds a direct route; the public TURN relay is a fallback for networks that block direct connections.
+  const PEER_OPTS = {debug: 0, config: {iceServers: [
+    {urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478']},
+    {urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject'},
+  ]}}
   const CODE_RE = /^[A-HJ-NP-Z2-9]{10}$/
   let cfg, role = null, mySeat = 0, myName = 'Player', peer = null, hostConn = null, code = '', locked = false
   let conns = [], roster = [], pendingSeats = new Set(), pendingEls = new Set(), joinTimer = null
@@ -25,6 +30,8 @@ const Online = (() => {
     document.head.appendChild(s)
   })
 
+  const baseTitle = document.title
+  function notify(t) { document.title = t ? t + ' · ' + baseTitle : baseTitle }
   function msg(text, err) { ui.msg.textContent = text; ui.msg.classList.toggle('err', !!err) }
   function showRoster() {
     ui.list.innerHTML = ''
@@ -62,7 +69,7 @@ const Online = (() => {
     msg('Creating room…')
     try { await loadPeer() } catch (e) { return msg(e.message, true) }
     code = genCode()
-    peer = new Peer(peerId(code), {debug: 0})
+    peer = new Peer(peerId(code), PEER_OPTS)
     role = 'host'; mySeat = 0
     roster[0] = {seat: 0, name: myName}
     peer.on('open', () => {
@@ -105,8 +112,11 @@ const Online = (() => {
         yes.textContent = 'Accept'; yes.className = 'ol-primary'; no.textContent = 'Decline'
         reqEl.append(label, yes, no)
         ui.requests.appendChild(reqEl); pendingEls.add(reqEl)
+        ui.root.open = true
+        msg(`${name} wants to join — click Accept below.`)
+        notify(`🔔 ${name} wants to join`)
         const done = ok => {
-          reqEl.remove(); pendingEls.delete(reqEl); pendingSeats.delete(free)
+          reqEl.remove(); pendingEls.delete(reqEl); pendingSeats.delete(free); notify(null)
           if (!ok) return reject('The host declined.')
           if (closed || locked || !conn.open) return
           seat = free; conns[seat] = conn; roster[seat] = {seat, name}
@@ -137,14 +147,18 @@ const Online = (() => {
     const c = normCode(ui.code.value)
     if (!CODE_RE.test(c)) return msg('That code doesn’t look right (10 letters/numbers).', true)
     myName = sanitize(ui.name.value); saveName()
-    msg('Connecting…')
+    msg('Connecting to the room…')
     try { await loadPeer() } catch (e) { return msg(e.message, true) }
-    peer = new Peer(undefined, {debug: 0})
+    peer = new Peer(undefined, PEER_OPTS)
     peer.on('connection', x => x.close())
     peer.on('error', e => reset(e.type === 'peer-unavailable' ? 'Room not found. Check the code.' : 'Connection problem: ' + e.type, true))
     peer.on('open', () => {
       hostConn = peer.connect(peerId(c), {reliable: true})
-      hostConn.on('open', () => hostConn.send({t: 'hello', game: cfg.game, name: myName}))
+      const pc = hostConn.peerConnection
+      if (pc) pc.addEventListener('iceconnectionstatechange', () => {
+        if (pc.iceConnectionState === 'failed' && role === null) reset('Could not make a connection — your network or firewall may be blocking it. Try a different network (e.g. phone hotspot).', true)
+      })
+      hostConn.on('open', () => { hostConn.send({t: 'hello', game: cfg.game, name: myName}); msg('Connected — waiting for the host to accept you…') })
       hostConn.on('data', d => {
         if (!d || typeof d !== 'object') return
         if (d.t === 'welcome' && role === null) {
@@ -161,7 +175,7 @@ const Online = (() => {
         } else if (d.t === 'msg' && role === 'guest') cfg.onData && cfg.onData(d.d)
       })
       hostConn.on('close', () => { if (role === 'guest') { cfg.onClosed && cfg.onClosed(); reset('Disconnected from the host.', true) } })
-      joinTimer = setTimeout(() => { if (role === null) reset('Timed out — the host may not be waiting, or approval is pending.', true) }, 60000)
+      joinTimer = setTimeout(() => { if (role === null) reset('Timed out. The host may have closed the room, not clicked Accept yet, or your network blocks the connection.', true) }, 60000)
     })
   }
 
@@ -189,6 +203,7 @@ const Online = (() => {
       </div>`
     const q = s => root.querySelector(s)
     Object.assign(ui, {
+      root,
       name: q('.ol-name'), code: q('.ol-code'), idle: q('.ol-idle'), active: q('.ol-active'), link: q('.ol-linkrow'),
       linkInput: q('.ol-linkinput'), codeText: q('.ol-codetext'), list: q('.ol-list'), requests: q('.ol-requests'),
       msg: root.querySelector('.ol-body > .ol-msg'),
