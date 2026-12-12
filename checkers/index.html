@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Checkers</title>
+  <link rel="stylesheet" href="styles-checkers.css">
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <h1>Checkers</h1>
+      <p class="tag">English draughts — captures are mandatory, and multi-jumps must be completed.</p>
+    </header>
+
+    <section class="settings" aria-label="Game settings">
+      <label>Opponent
+        <select id="opponent">
+          <option value="computer">Computer</option>
+          <option value="friend">Friend (same screen)</option>
+        </select>
+      </label>
+      <label id="color-wrap">You play
+        <select id="color">
+          <option value="r">Red (moves first)</option>
+          <option value="w">White</option>
+        </select>
+      </label>
+      <label id="level-wrap">Level
+        <select id="level">
+          <option value="0">Easy</option>
+          <option value="1" selected>Medium</option>
+          <option value="2">Hard</option>
+        </select>
+      </label>
+      <button id="new-game" class="primary">New Game</button>
+    </section>
+
+    <div class="layout">
+      <section class="board-area">
+        <div id="board" class="board" role="grid" aria-label="Checkers board"></div>
+        <div class="buttons">
+          <button id="undo">Undo</button>
+          <button id="flip">Flip board</button>
+        </div>
+      </section>
+      <aside class="side">
+        <div id="status" class="status" aria-live="polite"></div>
+        <div class="box">
+          <h2>Pieces</h2>
+          <div id="count"></div>
+        </div>
+        <details class="box" open>
+          <summary>Rules</summary>
+          <ul>
+            <li>Pieces move one square diagonally forward onto empty dark squares.</li>
+            <li>Jump an enemy piece by landing on the empty square behind it. <b>You must capture</b> when you can.</li>
+            <li>Keep jumping with the same piece if another jump is available — click each landing square in turn.</li>
+            <li>Reaching the far row crowns a king (♛), which moves and jumps both ways, one square at a time.</li>
+            <li>Win by capturing every piece or leaving your opponent with no legal move. 40 moves each without a capture or man move is a draw.</li>
+          </ul>
+        </details>
+      </aside>
+    </div>
+  </main>
+  <script src="script-checkers.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ludo</title>
+  <link rel="stylesheet" href="styles-ludo.css">
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <h1>Ludo</h1>
+      <p class="tag">Roll a 6 to leave base, race around the board, and get all four tokens home first.</p>
+    </header>
+
+    <section class="settings" aria-label="Game settings">
+      <label>Players
+        <select id="players"><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option></select>
+      </label>
+      <label>Humans
+        <select id="humans"><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+      </label>
+      <button id="new-game" class="primary">New Game</button>
+    </section>
+
+    <div class="layout">
+      <section class="board-area">
+        <div id="board" class="board" aria-label="Ludo board"></div>
+      </section>
+      <aside class="side">
+        <div id="status" class="status" aria-live="polite"></div>
+        <div class="box dice-box">
+          <div id="dice" class="dice">⚀</div>
+          <button id="roll" class="primary">Roll dice</button>
+        </div>
+        <div class="box"><h2>Players</h2><div id="scores"></div></div>
+        <details class="box" open>
+          <summary>Rules</summary>
+          <ul>
+            <li>Roll a <b>6</b> to bring a token out of base onto your coloured start square.</li>
+            <li>Move a token clockwise by the dice value. Click a glowing token to choose which one.</li>
+            <li>Landing on an opponent (not on a ★ or start square) sends it back to base.</li>
+            <li>A 6, a capture, or reaching home gives an extra turn. Three 6s in a row forfeits the turn.</li>
+            <li>Tokens turn into your coloured column and need an <b>exact roll</b> to reach the centre.</li>
+          </ul>
+        </details>
+      </aside>
+    </div>
+  </main>
+  <script src="script-ludo.js" defer></script>
+</body>
+</html>

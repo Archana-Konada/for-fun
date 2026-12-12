@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Chess</title>
+  <link rel="stylesheet" href="styles-chess.css">
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <h1>Chess</h1>
+      <p class="tag">Play against the computer or a friend — or switch on Teach mode for a coach.</p>
+    </header>
+
+    <section class="settings" aria-label="Game settings">
+      <label>Mode
+        <select id="mode">
+          <option value="play">Play</option>
+          <option value="teach">Teach</option>
+        </select>
+      </label>
+      <label>Opponent
+        <select id="opponent">
+          <option value="computer">Computer</option>
+          <option value="friend">Friend (same screen)</option>
+        </select>
+      </label>
+      <label id="color-wrap">You play
+        <select id="color">
+          <option value="w">White</option>
+          <option value="b">Black</option>
+        </select>
+      </label>
+      <label id="level-wrap">Level
+        <select id="level">
+          <option value="0">Easy</option>
+          <option value="1" selected>Medium</option>
+          <option value="2">Hard</option>
+        </select>
+      </label>
+      <label>Board
+        <select id="board-theme">
+          <option value="classic">Classic brown</option>
+          <option value="green">Green</option>
+          <option value="blue">Blue</option>
+          <option value="contrast">High contrast</option>
+        </select>
+      </label>
+      <label>Pieces
+        <select id="piece-style">
+          <option value="solid">Solid</option>
+          <option value="hollow">Print style (hollow white)</option>
+          <option value="3d">3D</option>
+          <option value="letters">Letter badges</option>
+        </select>
+      </label>
+      <button id="new-game" class="primary">New Game</button>
+    </section>
+
+    <div class="layout">
+      <section class="board-area">
+        <div id="player-top" class="player-bar"></div>
+        <div class="board-wrap">
+          <div id="ranks" class="ranks" aria-hidden="true"></div>
+          <div id="board" class="board" role="grid" aria-label="Chess board"></div>
+          <div></div>
+          <div id="files" class="files" aria-hidden="true"></div>
+        </div>
+        <div id="player-bottom" class="player-bar"></div>
+        <div class="buttons">
+          <button id="undo">Undo</button>
+          <button id="flip">Flip board</button>
+          <button id="hint" class="teach-only">Hint</button>
+        </div>
+        <div id="promo" class="promo hidden" role="dialog" aria-label="Choose promotion piece"></div>
+      </section>
+
+      <aside class="side">
+        <div id="status" class="status" aria-live="polite"></div>
+
+        <div id="coach" class="coach teach-only">
+          <h2>Coach</h2>
+          <div id="coach-main" class="coach-main">Select a piece to see how it moves. Red rings mark your pieces in danger; green rings mark enemy pieces you can win.</div>
+          <div id="coach-reply" class="coach-reply"></div>
+          <label class="check"><input type="checkbox" id="threats" checked> Show threats</label>
+        </div>
+
+        <div class="moves-box">
+          <h2>Moves</h2>
+          <ol id="moves" class="moves"></ol>
+          <label class="check"><input type="checkbox" id="notation"> <span title="Nf3 means: Knight moves to f3. N=knight, K=king, Q=queen, R=rook, B=bishop; x=capture, +=check, #=checkmate">Use chess notation (e.g. Nf3)</span></label>
+        </div>
+
+        <details class="rules teach-only" open>
+          <summary>How to read the board</summary>
+          <ul>
+            <li>Columns are the letters <b>a–h</b> (left to right for White). Rows are the numbers <b>1–8</b> (bottom to top for White).</li>
+            <li>A square is its letter then its number: the bottom-left corner is <b>a1</b>, the top-right is <b>h8</b>.</li>
+            <li>"Knight g1 to f3" means: take the knight standing on g1 and move it to f3.</li>
+            <li>Chess notation is a shorthand for this: <b>Nf3</b> = Knight to f3 (N = knight, K = king, Q, R, B; pawns have no letter). <b>x</b> means capture, <b>+</b> check, <b>#</b> checkmate.</li>
+          </ul>
+        </details>
+
+        <details class="rules teach-only">
+          <summary>Cheat sheet</summary>
+          <ul>
+            <li><b>Pawn (1)</b> forward 1 (2 from start), captures diagonally.</li>
+            <li><b>Knight (3)</b> L-shape, jumps over pieces.</li>
+            <li><b>Bishop (3)</b> any distance diagonally.</li>
+            <li><b>Rook (5)</b> any distance in straight lines.</li>
+            <li><b>Queen (9)</b> rook + bishop.</li>
+            <li><b>King</b> one square any way; never into check.</li>
+            <li><b>Castling</b> king moves 2 toward a rook, rook hops over; neither may have moved, and no check on the way.</li>
+            <li><b>En passant</b> capture a pawn that just advanced 2 squares, as if it moved 1.</li>
+            <li><b>Promotion</b> a pawn reaching the last rank becomes a Q/R/B/N.</li>
+          </ul>
+        </details>
+      </aside>
+    </div>
+  </main>
+
+  <script src="script-chess.js" defer></script>
+</body>
+</html>
